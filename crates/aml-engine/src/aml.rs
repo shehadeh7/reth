@@ -10,6 +10,7 @@ use revm_primitives::KECCAK_EMPTY;
 use reth_provider::StateProvider;
 use crate::aml_graph::{AMLMotifDetector, Config};
 use crate::aml_rules::{AmlRule};
+use crate::aml_preload::load_preload_batches;
 use chrono::Local;
 
 
@@ -160,27 +161,91 @@ pub struct AmlEvaluator {
     pub aml_support_cache: HashMap<Address, bool>, // Token addresses for AML
     motif_detector: AMLMotifDetector,
     pub block_number: u64,
+    logical_block_number: u64,
 }
 
 impl AmlEvaluator {
     pub fn new() -> Self {
+        // let motif_config: Config = Config {
+        //     window_blocks: 500,
+        //     fan_in_count_threshold: 100000000000,
+        //     fan_in_sum_threshold: U256::from_str("100000000000000000000000000000000").unwrap(),
+        //     scatter_gather_threshold: U256::from_str("100000000000000000000000000000000").unwrap(),
+        //     gather_scatter_threshold: U256::from_str("100000000000000000000000000000000").unwrap(),
+        //     fan_out_count_threshold: 100000000000,
+        //     fan_out_sum_threshold: U256::from_str("100000000000000000000000000000000").unwrap(),
+        //     scatter_gather_count_threshold: 100000000000,
+        //     gather_scatter_count_threshold: 100000000000,
+        // };
         let motif_config: Config = Config {
-            window_blocks: 300,
-            fan_in_count_threshold: 100000000000,
-            fan_in_sum_threshold: U256::from_str("100000000000000000000000000000000").unwrap(),
-            scatter_gather_threshold: U256::from_str("100000000000000000000000000000000").unwrap(),
-            gather_scatter_threshold: U256::from_str("100000000000000000000000000000000").unwrap(),
-            fan_out_count_threshold: 100000000000,
-            fan_out_sum_threshold: U256::from_str("100000000000000000000000000000000").unwrap(),
-            scatter_gather_count_threshold: 100000000000,
-            gather_scatter_count_threshold: 100000000000,
+            window_blocks: 900,
+
+            // Disable Fan-In
+            fan_in_count_threshold: u64::MAX,
+            fan_in_sum_threshold: U256::MAX,
+
+            // Enable only Fan-Out count
+            fan_out_count_threshold: u64::MAX,
+            fan_out_sum_threshold: U256::MAX,
+
+            // Disable Scatter-Gather
+            scatter_gather_count_threshold: u64::MAX,
+            scatter_gather_threshold: U256::MAX,
+
+            // Disable Gather-Scatter
+            gather_scatter_count_threshold: u64::MAX,
+            gather_scatter_threshold: U256::MAX,
         };
 
-        Self {
+        let mut evaluator = Self {
             aml_support_cache: HashMap::new(),
             motif_detector: AMLMotifDetector::new(motif_config),
             block_number: 0,
+            logical_block_number: 0,
+        };
+
+        // Comment this out if not testing with multi-node (and also remove all the logical block number)
+        evaluator
+            .preload_from_csv(
+                "/data/aml_transfers.csv",
+                1199,
+            )
+            .expect("Failed to preload AML graph");
+
+        evaluator
+    }
+
+    pub fn preload_from_csv(
+        &mut self,
+        csv_path: &str,
+        preload_count: usize,
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let batches = load_preload_batches(csv_path, preload_count)?;
+
+        for transfers in &batches {
+            let logical_block = self.logical_block_number + 1;
+
+            self.motif_detector.block_commit(
+                logical_block,
+                B256::ZERO,
+                transfers,
+            );
+
+            self.logical_block_number = logical_block;
         }
+
+        println!(
+            "AML preload complete: blocks={}, window={}",
+            self.logical_block_number,
+            self.motif_detector.config.window_blocks
+        );
+
+        self.motif_detector.log_graph_state(
+            "finished preloading",
+            self.logical_block_number,
+        );
+
+        Ok(())
     }
 
     pub fn check_mempool_tx(
@@ -197,7 +262,8 @@ impl AmlEvaluator {
         }
 
         // Ignore string return for now
-        (self.motif_detector.proposer_check_tx(sender, recipient, amount, token, block_number, parent_hash), Option::None)
+        // (self.motif_detector.proposer_check_tx(sender, recipient, amount, token, block_number, parent_hash), Option::None)
+        (self.motif_detector.proposer_check_tx(sender, recipient, amount, token, self.logical_block_number + 1, parent_hash), Option::None)
     }
 
     pub fn check_compliance_batch(
@@ -209,20 +275,43 @@ impl AmlEvaluator {
         if transactions.is_empty() {
             return Vec::new();
         }
-        // let filtered: Vec<(Address, Address, U256)> =
-        //     transactions.iter().map(|&(_, a, b, v)| (a, b, v)).collect();
+
+        self.motif_detector.consensus_validate_block(&transactions, self.logical_block_number + 1, parent_hash)
         // self.motif_detector.consensus_validate_block(&transactions, block_number, parent_hash)
-        self.motif_detector.consensus_validate_block_parallel_buckets(&transactions, block_number, parent_hash)
+        // self.motif_detector.consensus_validate_block_parallel_buckets(&transactions, block_number, parent_hash)
     }
+
+    // pub fn update_profiles_batch(
+    //     &mut self,
+    //     block: u64,
+    //     parent_hash: B256,
+    //     successful_txs: &[(Address, Address, Address, U256)]
+    // ) {
+    //     // println!("successful_txs {:?}", successful_txs.len());
+    //     self.motif_detector.block_commit(block, parent_hash, successful_txs);
+    //     self.motif_detector.log_graph_state("commit", block);
+    // }
 
     pub fn update_profiles_batch(
         &mut self,
         block: u64,
         parent_hash: B256,
-        successful_txs: &[(Address, Address, Address, U256)]
+        successful_txs: &[(Address, Address, Address, U256)],
     ) {
-        // println!("successful_txs {:?}", successful_txs.len());
-        self.motif_detector.block_commit(block, parent_hash, successful_txs);
+        if successful_txs.is_empty() {
+            return;
+        }
+
+        let logical_block = self.logical_block_number + 1;
+
+        self.motif_detector.block_commit(
+            logical_block,
+            parent_hash,
+            successful_txs,
+        );
+
+        self.logical_block_number = logical_block;
+
     }
 
     /// Reorg/fork handling

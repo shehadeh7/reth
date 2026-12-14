@@ -671,6 +671,7 @@ where
         drop(aml_evaluator); // release lock ASAP
 
         // We will be ignoring this, instead some external consensus way to decide how to proceed
+        // TODO: Disable once test complete
         // if aml_suspicious.len() != 0 {
         //     return Err(ConsensusError::Other("AML consensus failed".to_string()));
         // }

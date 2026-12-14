@@ -2299,7 +2299,7 @@ where
             let mut new_blocks = Vec::new();
             for block in new.iter() {
                 let mut successful_txs = Vec::new();
-                let state_provider = self.provider.state_by_block_hash(tip.hash()).unwrap();
+                // let state_provider = self.provider.state_by_block_hash(tip.hash()).unwrap();
                 if let Some(receipts) = block.execution_output.receipts.get(0) {
                     for (tx, receipt) in block.recovered_block.transactions_recovered().zip(receipts) {
                         let tx_recovered = tx.try_clone_into_recovered_unchecked().unwrap();
@@ -2314,24 +2314,24 @@ where
                             let recipient = decoded.to;
                             let amount = decoded.amount;
 
-                            if aml_evaluator.supports_aml_interface(token, &state_provider) != true {
-                                continue;
-                            }
+                            // if aml_evaluator.supports_aml_interface(token, &state_provider) != true {
+                            //     continue;
+                            // }
 
-                            let sender_is_eoa = state_provider
-                                .account_code(&sender)
-                                .unwrap_or(None)
-                                .is_none();
-
-                            let recipient_is_eoa = state_provider
-                                .account_code(&recipient)
-                                .unwrap_or(None)
-                                .is_none();
-
-                            // Optional: skip if txs are not between EOAs
-                            if !sender_is_eoa || !recipient_is_eoa {
-                                continue;
-                            }
+                            // let sender_is_eoa = state_provider
+                            //     .account_code(&sender)
+                            //     .unwrap_or(None)
+                            //     .is_none();
+                            //
+                            // let recipient_is_eoa = state_provider
+                            //     .account_code(&recipient)
+                            //     .unwrap_or(None)
+                            //     .is_none();
+                            //
+                            // // Optional: skip if txs are not between EOAs
+                            // if !sender_is_eoa || !recipient_is_eoa {
+                            //     continue;
+                            // }
 
                             if receipt.status() {
                                 successful_txs.push((token, sender, recipient, amount));
@@ -2633,7 +2633,7 @@ where
 
         if let Some(receipts) = executed.execution_output.receipts.get(0) {
             let mut successful_txs = Vec::new();
-            let state_provider = self.provider.state_by_block_hash(block_id.parent).unwrap();
+            // let state_provider = self.provider.state_by_block_hash(block_id.parent).unwrap();
             for (tx, receipt) in executed.recovered_block.transactions_recovered().zip(receipts) {
                 let tx_recovered = tx.try_clone_into_recovered_unchecked().unwrap();
 
