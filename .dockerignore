@@ -25,3 +25,7 @@
 
 # include example files
 !/examples
+
+# include the aml data
+!/aml_data/
+!/aml_data/aml_transfers.csv

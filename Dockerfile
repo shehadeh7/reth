@@ -47,6 +47,8 @@ WORKDIR /app
 # Copy reth over from the build stage
 COPY --from=builder /app/reth /usr/local/bin
 
+COPY aml_data/aml_transfers.csv /data/aml_transfers.csv
+
 # Copy licenses
 COPY LICENSE-* ./
 
