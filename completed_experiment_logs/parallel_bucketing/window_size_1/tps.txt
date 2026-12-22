@@ -1,0 +1,6 @@
+{"jsonrpc":"2.0","id":1,"result":{"total_transactions":200000,"blocks_processed":2127,"duration_secs":344.000102932,"tps":581.3951748716042}}01:16:01 shehs@Mahmoud
+
+{"jsonrpc":"2.0","id":1,"result":{"total_transactions":200000,"blocks_processed":2127,"duration_secs":334.502098258,"tps":597.9035738237459}}
+
+{"jsonrpc":"2.0","id":1,"result":{"total_transactions":200000,"blocks_processed":2127,"duration_secs":309.768949176,"tps":645.6425039759777}}
+{"jsonrpc":"2.0","id":1,"result":{"total_transactions":200000,"blocks_processed":2127,"duration_secs":306.491611362,"tps":652.5464077507106}}

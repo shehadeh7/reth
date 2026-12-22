@@ -1,0 +1,2 @@
+{"jsonrpc":"2.0","id":1,"result":{"total_transactions":200000,"blocks_processed":2127,"duration_secs":586.57578331,"tps":340.9619109595968}}
+{"jsonrpc":"2.0","id":1,"result":{"total_transactions":200000,"blocks_processed":2127,"duration_secs":575.659280278,"tps":347.4277352106876}}
